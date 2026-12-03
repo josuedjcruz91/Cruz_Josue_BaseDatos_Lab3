@@ -1,0 +1,190 @@
+{
+  "name": "Laboratorio 3 - Inventario aduanero",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8855f294-47ee-4a09-82b1-a27966b9833e",
+      "name": "Ejecutar los ocho informes"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "aduana-lab3",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "id": "bbcfc572-e5e4-46b9-b3e8-857e1af55c91",
+      "name": "Consultar por HTTP",
+      "webhookId": "523d29db-c704-40ae-994c-7cebeafbb271"
+    },
+    {
+      "parameters": {
+        "jsCode": "const catalogo = [\n  {\n    \"consulta\": 1,\n    \"titulo\": \"Declaraciones de importación en octubre de 2026 por país\",\n    \"sql\": \"SELECT p.nombre AS pais, COUNT(*) AS declaraciones FROM declaracion d JOIN pais p ON p.id_pais=d.id_pais WHERE d.regimen='Importacion' AND d.fecha >= DATE '2026-10-01' AND d.fecha < DATE '2026-11-01' GROUP BY p.nombre ORDER BY declaraciones DESC\"\n  },\n  {\n    \"consulta\": 2,\n    \"titulo\": \"Productos retenidos por bodega\",\n    \"sql\": \"SELECT b.nombre AS bodega, p.descripcion AS producto, SUM(i.cantidad) AS unidades FROM inventario i JOIN bodega b ON b.id_bodega=i.id_bodega JOIN producto p ON p.id_producto=i.id_producto WHERE i.estado='Retenido' GROUP BY b.nombre,p.descripcion ORDER BY b.nombre,p.descripcion\"\n  },\n  {\n    \"consulta\": 3,\n    \"titulo\": \"País con más declaraciones\",\n    \"sql\": \"SELECT p.nombre,COUNT(*) AS total FROM declaracion d JOIN pais p ON p.id_pais=d.id_pais GROUP BY p.nombre ORDER BY total DESC,p.nombre LIMIT 1\"\n  },\n  {\n    \"consulta\": 4,\n    \"titulo\": \"Importador con mayor valor declarado\",\n    \"sql\": \"SELECT imp.nombre,SUM(dd.valor_declarado) AS valor_total FROM declaracion d JOIN importador imp ON imp.id_importador=d.id_importador JOIN detalle_declaracion dd ON dd.id_declaracion=d.id_declaracion GROUP BY imp.nombre ORDER BY valor_total DESC LIMIT 1\"\n  },\n  {\n    \"consulta\": 5,\n    \"titulo\": \"Detalle de declaraciones retenidas\",\n    \"sql\": \"SELECT d.numero,d.fecha,p.descripcion,dd.cantidad,dd.valor_declarado FROM declaracion d JOIN detalle_declaracion dd ON dd.id_declaracion=d.id_declaracion JOIN producto p ON p.id_producto=dd.id_producto WHERE d.estado='Retenida' ORDER BY d.fecha,d.numero\"\n  },\n  {\n    \"consulta\": 6,\n    \"titulo\": \"Existencias por producto en todas las bodegas\",\n    \"sql\": \"SELECT p.descripcion,SUM(i.cantidad) AS stock_total FROM inventario i JOIN producto p ON p.id_producto=i.id_producto GROUP BY p.descripcion ORDER BY stock_total DESC\"\n  },\n  {\n    \"consulta\": 7,\n    \"titulo\": \"Mercancías por categoría y estado de inventario\",\n    \"sql\": \"SELECT c.descripcion AS categoria,i.estado,SUM(i.cantidad) AS unidades FROM inventario i JOIN producto p ON p.id_producto=i.id_producto JOIN categoria c ON c.id_categoria=p.id_categoria GROUP BY c.descripcion,i.estado ORDER BY c.descripcion,i.estado\"\n  },\n  {\n    \"consulta\": 8,\n    \"titulo\": \"Declaraciones por agente aduanal desde octubre de 2026\",\n    \"sql\": \"SELECT a.nombre AS agente,d.regimen,COUNT(*) AS total FROM declaracion d JOIN agente_aduanal a ON a.id_agente=d.id_agente WHERE d.fecha >= DATE '2026-10-01' GROUP BY a.nombre,d.regimen ORDER BY total DESC,a.nombre\"\n  }\n];\n\nconst parametros = $input.first().json.query;\nconst opcion = parametros === undefined ? 'todas' : parametros.consulta;\n\nconst seleccion = opcion === 'todas'\n  ? catalogo\n  : catalogo.filter(({ consulta }) => String(consulta) === opcion);\n\nif (seleccion.length === 0) {\n  return [{ json: {\n    ok: opcion === undefined,\n    mensaje: opcion === undefined\n      ? 'Elige una consulta con ?consulta=1 o ejecuta las ocho con ?consulta=todas.'\n      : 'Consulta inválida. Usa un número del 1 al 8 o todas.',\n    consultas: catalogo.map(({ consulta, titulo }) => ({ consulta, titulo })),\n  } }];\n}\n\n// El parámetro solo selecciona consultas fijas del laboratorio.\nconst sql = seleccion.map(({ consulta, sql }) => `\nSELECT ${consulta} AS consulta, COUNT(*)::integer AS total_filas,\n       COALESCE(jsonb_agg(to_jsonb(fila)), '[]'::jsonb) AS filas\nFROM (${sql}) AS fila`).join('\\nUNION ALL\\n') + '\\nORDER BY consulta';\n\nreturn [{ json: {\n  sql,\n  consultas: seleccion.map(({ consulta, titulo }) => ({ consulta, titulo })),\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "id": "fed2d8e0-bc0e-4f32-803c-2ee42b334d27",
+      "name": "Seleccionar consultas"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1303909f-2e42-4428-bdab-8df1a39a4dd2",
+              "leftValue": "={{ Boolean($json.sql) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        100
+      ],
+      "id": "571e13af-cb14-4dc7-a0dc-a71e2ebd9144",
+      "name": "¿Hay una consulta seleccionada?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        720,
+        0
+      ],
+      "id": "d383827d-8d86-4179-be38-de54ccda4261",
+      "name": "Consultar PostgreSQL"
+    },
+    {
+      "parameters": {
+        "jsCode": "const titulos = new Map(\n  $('Seleccionar consultas').first().json.consultas.map(\n    ({ consulta, titulo }) => [consulta, titulo],\n  ),\n);\n\nreturn [{ json: {\n  ok: true,\n  base: 'aduana_lab3',\n  informes: $input.all().map(({ json }) => ({\n    consulta: json.consulta,\n    titulo: titulos.get(json.consulta),\n    total_filas: json.total_filas,\n    filas: json.filas,\n  })),\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "87fc81b3-1263-4492-907c-bc85ff96424e",
+      "name": "Preparar informes"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        220
+      ],
+      "id": "e8a74b81-a45e-4130-b29e-7f5626b99856",
+      "name": "Mostrar catálogo"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Ejecutar los ocho informes": {
+      "main": [
+        [
+          {
+            "node": "Seleccionar consultas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar por HTTP": {
+      "main": [
+        [
+          {
+            "node": "Seleccionar consultas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seleccionar consultas": {
+      "main": [
+        [
+          {
+            "node": "¿Hay una consulta seleccionada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay una consulta seleccionada?": {
+      "main": [
+        [
+          {
+            "node": "Consultar PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mostrar catálogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Preparar informes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "AduanaLab3Josue1"
+}

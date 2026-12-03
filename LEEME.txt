@@ -1,0 +1,25 @@
+LABORATORIO 3 - POSTGRESQL
+1. En Postgres.app crea la base aduana_lab3 (CREATE DATABASE aduana_lab3; desde otra base).
+2. Conectate a aduana_lab3.
+3. Ejecuta Cruz_Josue_Aduana_Lab3.sql. ATENCION: borra y recrea las 9 tablas en esa base. NO ejecutar sobre ReservaFlow.
+4. Ejecuta Cruz_Josue_Consultas_Lab3.sql.
+5. El modelo de 9 entidades del DER NO incluye contenedores, inspecciones ni funcionarios. El agente no podra responder preguntas sobre esos datos. Los codigos arancelarios DEMO son ficticios.
+6. Nunca compartas claves ni contrasenas.
+
+FLUJO DE N8N - INVENTARIO ADUANERO
+7. En n8n, crea un workflow e importa Cruz_Josue_Aduana_n8n.json con Import from File.
+8. Abre el nodo «Consultar PostgreSQL» y asigna una credencial para la base
+   aduana_lab3. Si n8n y Postgres.app se ejecutan directamente en el mismo Mac,
+   usa localhost y el puerto configurado en Postgres.app (normalmente 5432).
+   El usuario necesita acceso de lectura a las tablas del laboratorio.
+   Si n8n corre en Docker en ese Mac, usa host.docker.internal como host.
+9. Pulsa Execute Workflow y selecciona el disparador manual si n8n lo solicita.
+   El nodo «Preparar informes» muestra los ocho reportes con título, total de
+   filas y datos. El flujo usa las consultas SELECT del archivo de consultas.
+10. Para demostrar una consulta individual, abre «Consultar por HTTP», pulsa
+    Listen for test event y visita en el navegador la Test URL que muestra n8n.
+    Añade ?consulta=2 para ver productos retenidos por bodega, ?consulta=3
+    para ver el país con más declaraciones o ?consulta=todas para los ocho
+    informes. La URL sin parámetros muestra el catálogo. Vuelve a activar
+    la escucha antes de cada prueba.
+11. Entrega los dos scripts SQL, este LEEME y Cruz_Josue_Aduana_n8n.json.
